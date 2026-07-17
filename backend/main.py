@@ -1,0 +1,15 @@
+"""
+Convenience launcher so the app can be started with `python main.py`
+from the backend/ directory (matches the Termux quick-start workflow).
+Equivalent to: uvicorn app.main:app --reload
+"""
+import uvicorn
+from app.config import settings
+
+if __name__ == "__main__":
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=(settings.APP_ENV != "production"),
+    )

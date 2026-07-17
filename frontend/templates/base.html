@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#075e54">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="/static/css/style.css" rel="stylesheet">
+<script>
+  // Apply saved theme before first paint to avoid a flash of the wrong theme.
+  (function () {
+    var pref = localStorage.getItem("theme_preference") || "system";
+    if (pref !== "system") document.documentElement.setAttribute("data-theme", pref);
+  })();
+</script>
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="app-shell">
+  {% block content %}{% endblock %}
+</div>
+
+{% block bottom_nav %}
+<nav class="bottom-nav d-flex d-md-none">
+  <a href="/home" class="nav-item"><i class="bi bi-house-door"></i><span>Home</span></a>
+  <a href="/search" class="nav-item"><i class="bi bi-search"></i><span>Search</span></a>
+  <a href="/chats" class="nav-item"><i class="bi bi-chat-dots"></i><span>Chats</span></a>
+  <a href="/profile" class="nav-item"><i class="bi bi-person-circle"></i><span>Profile</span></a>
+</nav>
+{% endblock %}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="/static/js/api.js"></script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

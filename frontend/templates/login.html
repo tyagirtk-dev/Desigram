@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-wrap fade-in">
+  <div class="brand"><i class="bi bi-shield-lock-fill"></i> {{ app_name }}</div>
+  <h4 class="mb-1">Welcome back</h4>
+  <p class="subtitle">Login with your mobile number or User ID</p>
+
+  <form id="login-form">
+    <div class="mb-3">
+      <label class="form-label">Mobile Number or User ID</label>
+      <input type="text" class="form-control" id="identifier" placeholder="+91XXXXXXXXXX or rtk786" required>
+    </div>
+    <div class="mb-2">
+      <label class="form-label">Password</label>
+      <div class="position-relative">
+        <input type="password" class="form-control" id="password" placeholder="Your password" required>
+        <button type="button" class="btn btn-sm position-absolute top-0 end-0 mt-1 me-1 text-muted-2" id="toggle-pw" style="background:none;border:none;"><i class="bi bi-eye"></i></button>
+      </div>
+    </div>
+    <div class="text-end mb-3">
+      <a href="/forgot-password" class="small">Forgot password?</a>
+    </div>
+    <button type="submit" class="btn btn-primary w-100 py-2" id="login-btn">Login</button>
+  </form>
+
+  <p class="text-center mt-4 mb-0">
+    New here? <a href="/otp">Create an account</a>
+  </p>
+</div>
+{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% block extra_scripts %}
+<script>
+document.getElementById("toggle-pw").addEventListener("click", () => {
+  const pw = document.getElementById("password");
+  const icon = document.querySelector("#toggle-pw i");
+  const show = pw.type === "password";
+  pw.type = show ? "text" : "password";
+  icon.className = show ? "bi bi-eye-slash" : "bi bi-eye";
+});
+
+document.getElementById("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const identifier = document.getElementById("identifier").value.trim();
+  const password = document.getElementById("password").value;
+  const btn = document.getElementById("login-btn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  try {
+    const data = await API.post("/api/auth/login", { identifier, password });
+    API.setToken(data.access_token);
+    window.location.href = "/home";
+  } catch (err) {
+    toast(err.message, true);
+    btn.disabled = false;
+    btn.textContent = "Login";
+  }
+});
+</script>
+{% endblock %}

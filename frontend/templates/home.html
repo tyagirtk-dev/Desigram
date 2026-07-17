@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-bar">
+  <h5 class="flex-grow-1">{{ app_name }}</h5>
+  <a href="/settings" class="icon-btn"><i class="bi bi-gear"></i></a>
+</div>
+
+<div class="p-3 fade-in">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div id="home-avatar-wrap" class="skeleton" style="width:56px;height:56px;border-radius:50%;"></div>
+    <div>
+      <div class="fw-bold fs-5" id="home-name">Loading...</div>
+      <div class="text-muted-2 small" id="home-userid"></div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-2 stagger">
+    <div class="col-6">
+      <a href="/search" class="text-decoration-none">
+        <div class="stat-card">
+          <i class="bi bi-search fs-3" style="color:var(--primary-dark)"></i>
+          <div class="fw-semibold mt-1">Find People</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6">
+      <a href="/chats" class="text-decoration-none">
+        <div class="stat-card">
+          <i class="bi bi-chat-dots fs-3" style="color:var(--primary-dark)"></i>
+          <div class="fw-semibold mt-1">Your Chats</div>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div class="section-title">Chat Requests</div>
+<div id="requests-list" class="stagger"><div class="text-muted-2 small px-3">Loading...</div></div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+
+(async () => {
+  try {
+    const me = await API.get("/api/users/me");
+    const avatarSlot = document.getElementById("home-avatar-wrap");
+    avatarSlot.removeAttribute("style");
+    avatarSlot.className = "avatar pop-in";
+    avatarSlot.style.width = "56px";
+    avatarSlot.style.height = "56px";
+    avatarSlot.style.fontSize = "1.2rem";
+    avatarSlot.innerHTML = me.profile_photo_url
+      ? `<img src="${me.profile_photo_url}" alt="${me.name}">`
+      : initials(me.name);
+    document.getElementById("home-name").textContent = me.name;
+    document.getElementById("home-userid").textContent = "@" + me.user_id;
+  } catch (err) { toast(err.message, true); }
+
+  try {
+    const requests = await API.get("/api/chat-requests/incoming");
+    const list = document.getElementById("requests-list");
+    if (requests.length === 0) {
+      list.innerHTML = '<div class="empty-state py-4"><i class="bi bi-person-check"></i>No pending chat requests</div>';
+      return;
+    }
+    list.innerHTML = requests.map(r => `
+      <div class="request-card pop-in">
+        <div class="avatar">${initials(r.sender_name)}</div>
+        <div class="meta">
+          <div class="name">${r.sender_name}</div>
+          <div class="sub">@${r.sender_user_id} wants to chat</div>
+        </div>
+        <div class="request-actions">
+          <button class="btn btn-primary" onclick="respond('${r.id}', true)">Accept</button>
+          <button class="btn btn-outline-secondary" onclick="respond('${r.id}', false)">Reject</button>
+        </div>
+      </div>`).join("");
+  } catch (err) { toast(err.message, true); }
+})();
+
+async function respond(id, accept) {
+  try {
+    await API.post(`/api/chat-requests/${id}/respond`, { accept });
+    toast(accept ? "Request accepted" : "Request rejected");
+    setTimeout(() => window.location.reload(), 500);
+  } catch (err) { toast(err.message, true); }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-bar">
+  <a href="/profile" class="icon-btn"><i class="bi bi-arrow-left"></i></a>
+  <h5 class="mb-0">Settings</h5>
+</div>
+
+<div class="section-title">Privacy</div>
+<div class="settings-group">
+  <div class="settings-row">
+    <i class="bi bi-person-plus"></i>
+    <div class="label">Allow chat requests
+      <div class="sub">Let others send you a chat request</div>
+    </div>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" id="allow-requests-toggle">
+    </div>
+  </div>
+  <div class="settings-row">
+    <i class="bi bi-circle-fill" style="font-size:.7rem"></i>
+    <div class="label">Show online status
+      <div class="sub">Let others see when you're online</div>
+    </div>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" id="online-status-toggle">
+    </div>
+  </div>
+  <div class="settings-row">
+    <i class="bi bi-clock-history"></i>
+    <div class="label">Show last seen
+      <div class="sub">Let others see when you were last active</div>
+    </div>
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" id="last-seen-toggle">
+    </div>
+  </div>
+</div>
+
+<div class="section-title">Appearance</div>
+<div class="settings-group">
+  <div class="settings-row">
+    <i class="bi bi-moon-stars"></i>
+    <div class="label">Theme
+      <div class="sub">Light, dark, or match system</div>
+    </div>
+    <select class="form-select form-select-sm w-auto" id="theme-select">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </div>
+</div>
+
+<div class="section-title">Account</div>
+<div class="settings-group">
+  <button class="settings-row w-100 border-0 bg-transparent text-start" id="change-password-btn">
+    <i class="bi bi-lock"></i>
+    <div class="label">Change password</div>
+    <i class="bi bi-chevron-right chev"></i>
+  </button>
+  <button class="settings-row w-100 border-0 bg-transparent text-start" id="logout-all-btn">
+    <i class="bi bi-display"></i>
+    <div class="label">Logout from all devices</div>
+    <i class="bi bi-chevron-right chev"></i>
+  </button>
+  <button class="settings-row w-100 border-0 bg-transparent text-start" id="logout-btn">
+    <i class="bi bi-box-arrow-right"></i>
+    <div class="label">Logout</div>
+  </button>
+  <button class="settings-row w-100 border-0 bg-transparent text-start danger" id="deactivate-btn">
+    <i class="bi bi-exclamation-triangle"></i>
+    <div class="label">Deactivate account</div>
+  </button>
+</div>
+
+<!-- Change password bottom sheet -->
+<div class="sheet-overlay d-none" id="password-sheet-overlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h5 class="mb-3">Change password</h5>
+    <form id="change-password-form">
+      <div class="mb-3">
+        <label class="form-label">Current password</label>
+        <input type="password" class="form-control" id="old-password" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">New password</label>
+        <input type="password" class="form-control" id="new-password" placeholder="At least 8 characters" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Confirm new password</label>
+        <input type="password" class="form-control" id="confirm-new-password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100 mb-2" id="save-password-btn">Update Password</button>
+      <button type="button" class="btn btn-outline-secondary w-100" id="cancel-password-btn">Cancel</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+
+(async () => {
+  try {
+    const me = await API.get("/api/users/me");
+    document.getElementById("allow-requests-toggle").checked = me.allow_chat_requests;
+    document.getElementById("online-status-toggle").checked = me.show_online_status;
+    document.getElementById("last-seen-toggle").checked = me.show_last_seen;
+  } catch (err) { toast(err.message, true); }
+})();
+
+document.getElementById("theme-select").value = Theme.get();
+document.getElementById("theme-select").addEventListener("change", (e) => {
+  Theme.set(e.target.value);
+});
+
+async function updatePrivacy(field, value, label) {
+  try {
+    await API.put("/api/users/me", { [field]: value });
+    toast(label + " updated");
+  } catch (err) { toast(err.message, true); }
+}
+
+document.getElementById("allow-requests-toggle").addEventListener("change", (e) => {
+  updatePrivacy("allow_chat_requests", e.target.checked, "Chat request preference");
+});
+document.getElementById("online-status-toggle").addEventListener("change", (e) => {
+  updatePrivacy("show_online_status", e.target.checked, "Online status preference");
+});
+document.getElementById("last-seen-toggle").addEventListener("change", (e) => {
+  updatePrivacy("show_last_seen", e.target.checked, "Last seen preference");
+});
+
+// ---- Change password sheet ----
+const overlay = document.getElementById("password-sheet-overlay");
+document.getElementById("change-password-btn").addEventListener("click", () => overlay.classList.remove("d-none"));
+document.getElementById("cancel-password-btn").addEventListener("click", () => overlay.classList.add("d-none"));
+overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.classList.add("d-none"); });
+
+document.getElementById("change-password-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const oldPassword = document.getElementById("old-password").value;
+  const newPassword = document.getElementById("new-password").value;
+  const confirmPassword = document.getElementById("confirm-new-password").value;
+  if (newPassword.length < 8) return toast("New password must be at least 8 characters", true);
+  if (newPassword !== confirmPassword) return toast("Passwords do not match", true);
+
+  const btn = document.getElementById("save-password-btn");
+  btn.disabled = true;
+  try {
+    const data = await API.post("/api/users/me/change-password", {
+      old_password: oldPassword, new_password: newPassword,
+    });
+    API.setToken(data.access_token);
+    overlay.classList.add("d-none");
+    document.getElementById("change-password-form").reset();
+    toast("Password updated");
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---- Logout from all devices ----
+document.getElementById("logout-all-btn").addEventListener("click", async () => {
+  if (!confirm("This will log you out on every other device. Continue?")) return;
+  try {
+    const data = await API.post("/api/users/me/logout-all-devices");
+    API.setToken(data.access_token);
+    toast("Logged out everywhere else");
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---- Deactivate ----
+document.getElementById("deactivate-btn").addEventListener("click", async () => {
+  if (!confirm("Deactivate your account? You can contact support to reactivate.")) return;
+  try {
+    await API.post("/api/users/me/deactivate");
+    API.clearToken();
+    window.location.href = "/login";
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---- Logout ----
+document.getElementById("logout-btn").addEventListener("click", () => {
+  API.clearToken();
+  window.location.href = "/login";
+});
+</script>
+{% endblock %}

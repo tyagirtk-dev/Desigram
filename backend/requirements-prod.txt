@@ -1,0 +1,7 @@
+# Install these ON TOP OF requirements.txt for production (VPS/Docker) deployment
+# where PostgreSQL is used. Not needed for Termux/SQLite development because
+# psycopg2-binary can be difficult to build on Android/aarch64.
+-r requirements.txt
+psycopg2-binary==2.9.9
+redis==5.0.8
+gunicorn==23.0.0

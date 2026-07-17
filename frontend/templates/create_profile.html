@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-wrap fade-in">
+  <div class="brand"><i class="bi bi-shield-lock-fill"></i> {{ app_name }}</div>
+  <h4 class="mb-1">Create your profile</h4>
+  <p class="subtitle">This is how others will see and find you</p>
+
+  <form id="create-profile-form">
+    <div class="mb-3">
+      <label class="form-label">Full Name</label>
+      <input type="text" class="form-control" id="name" placeholder="Ritik Singh" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">User ID</label>
+      <input type="text" class="form-control" id="user_id" placeholder="rtk786" required>
+      <div class="form-text">4-20 characters: letters, numbers, underscore. This is how others find you.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Password</label>
+      <input type="password" class="form-control" id="password" placeholder="At least 8 characters" required>
+    </div>
+    <button type="submit" class="btn btn-primary w-100 py-2" id="create-btn">Create Account</button>
+  </form>
+</div>
+{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% block extra_scripts %}
+<script>
+const mobile = sessionStorage.getItem("pending_mobile");
+const otp = sessionStorage.getItem("pending_otp");
+if (!mobile || !otp) window.location.href = "/otp";
+
+document.getElementById("create-profile-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("name").value.trim();
+  const user_id = document.getElementById("user_id").value.trim();
+  const password = document.getElementById("password").value;
+  const btn = document.getElementById("create-btn");
+  btn.disabled = true;
+  try {
+    const data = await API.post("/api/auth/register", {
+      mobile_number: mobile, otp, name, user_id, password,
+    });
+    API.setToken(data.access_token);
+    sessionStorage.removeItem("pending_mobile");
+    sessionStorage.removeItem("pending_otp");
+    toast("Account created!");
+    window.location.href = "/home";
+  } catch (err) {
+    toast(err.message, true);
+    btn.disabled = false;
+  }
+});
+</script>
+{% endblock %}

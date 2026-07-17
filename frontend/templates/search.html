@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-bar">
+  <a href="/home" class="icon-btn"><i class="bi bi-arrow-left"></i></a>
+  <h5 class="flex-grow-1 mb-0">Search</h5>
+</div>
+
+<div class="search-bar-wrap">
+  <div class="input-group">
+    <span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input type="text" class="form-control" id="search-input" placeholder="Search by User ID (e.g. amit786)">
+  </div>
+</div>
+<div id="search-results" class="stagger"></div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+let debounceTimer;
+document.getElementById("search-input").addEventListener("input", (e) => {
+  clearTimeout(debounceTimer);
+  const q = e.target.value.trim();
+  if (q.length < 2) {
+    document.getElementById("search-results").innerHTML = "";
+    return;
+  }
+  debounceTimer = setTimeout(() => doSearch(q), 350);
+});
+
+async function doSearch(q) {
+  try {
+    const results = await API.get(`/api/users/search?q=${encodeURIComponent(q)}`);
+    const el = document.getElementById("search-results");
+    if (results.length === 0) {
+      el.innerHTML = '<div class="empty-state"><i class="bi bi-person-x"></i>No users found</div>';
+      return;
+    }
+    el.innerHTML = results.map(u => `
+      <div class="user-row">
+        ${avatarHTML(u)}
+        <div class="meta">
+          <div class="name">${u.name}</div>
+          <div class="sub">@${u.user_id}</div>
+        </div>
+        <button class="btn btn-sm btn-primary" style="border-radius:2rem" onclick="sendRequest('${u.user_id}', this)">Send Request</button>
+      </div>`).join("");
+  } catch (err) { toast(err.message, true); }
+}
+
+async function sendRequest(userId, btn) {
+  btn.disabled = true;
+  try {
+    await API.post("/api/chat-requests", { target_user_id: userId });
+    btn.textContent = "Sent";
+    btn.classList.replace("btn-primary", "btn-outline-secondary");
+    toast("Chat request sent");
+  } catch (err) {
+    btn.disabled = false;
+    toast(err.message, true);
+  }
+}
+</script>
+{% endblock %}

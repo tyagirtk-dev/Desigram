@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="chat-window">
+  <div class="top-bar">
+    <a href="/chats" class="icon-btn"><i class="bi bi-arrow-left"></i></a>
+    <div class="avatar-wrap">
+      <div class="avatar" id="chat-avatar" style="width:38px;height:38px;font-size:.9rem">?</div>
+      <span class="avatar-online-dot d-none" id="chat-online-dot" style="width:10px;height:10px;"></span>
+    </div>
+    <div class="ms-1 flex-grow-1" style="min-width:0">
+      <div class="fw-semibold text-truncate" id="chat-name">{{ other_user_id }}</div>
+      <div class="small text-muted-2" id="chat-status">offline</div>
+    </div>
+    <div class="dropdown">
+      <button class="icon-btn" data-bs-toggle="dropdown" style="border:none;background:none;"><i class="bi bi-three-dots-vertical"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="#" onclick="blockUser()">Block user</a></li>
+        <li><a class="dropdown-item text-danger" href="#" onclick="reportUser()">Report user</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="typing-indicator" id="typing-indicator"></div>
+
+  <div class="chat-input-bar">
+    <input type="text" class="form-control" id="message-input" placeholder="Type a message...">
+    <button class="send-btn" id="send-btn"><i class="bi bi-send-fill"></i></button>
+  </div>
+</div>
+{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+const otherUserId = "{{ other_user_id }}";
+let ws;
+let typingTimeout;
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function bubbleHTML(text, outgoing, time, status) {
+  const ticks = outgoing
+    ? `<i class="bi ${status === 'seen' ? 'bi-check2-all seen' : 'bi-check2-all'}"></i>`
+    : "";
+  return `<div class="bubble-row ${outgoing ? 'out' : 'in'}">
+    <div class="bubble ${outgoing ? 'out' : 'in'}">
+      ${escapeHtml(text)}
+      <div class="meta">${new Date(time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} ${ticks}</div>
+    </div>
+  </div>`;
+}
+
+async function loadProfile() {
+  try {
+    const user = await API.get(`/api/users/${otherUserId}`);
+    const avatarEl = document.getElementById("chat-avatar");
+    avatarEl.innerHTML = user.profile_photo_url ? `<img src="${user.profile_photo_url}" alt="${user.name}">` : initials(user.name);
+    document.getElementById("chat-name").textContent = user.name;
+    document.getElementById("chat-status").textContent = user.is_online ? "online" : (user.last_seen ? "last seen " + new Date(user.last_seen).toLocaleString([], {hour:'2-digit', minute:'2-digit'}) : "offline");
+    document.getElementById("chat-online-dot").classList.toggle("d-none", !user.is_online);
+  } catch (err) { toast(err.message, true); }
+}
+
+async function loadHistory() {
+  const container = document.getElementById("chat-messages");
+  try {
+    const messages = await API.get(`/api/messages/${otherUserId}`);
+    container.innerHTML = messages
+      .map(m => bubbleHTML(m.message, m.sender_user_id !== otherUserId, m.created_at, m.status))
+      .join("");
+    container.scrollTop = container.scrollHeight;
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function connectWS() {
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${window.location.host}/ws/chat?token=${API.token()}`);
+  const container = document.getElementById("chat-messages");
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+
+    if (data.type === "message" && data.sender_user_id === otherUserId) {
+      container.insertAdjacentHTML("beforeend", bubbleHTML(data.message, false, data.created_at, data.status));
+      container.scrollTop = container.scrollHeight;
+      ws.send(JSON.stringify({ type: "seen", message_id: data.id }));
+    } else if (data.type === "message_ack") {
+      container.insertAdjacentHTML("beforeend", bubbleHTML(data.message, true, data.created_at, data.status));
+      container.scrollTop = container.scrollHeight;
+    } else if (data.type === "typing" && data.sender_user_id === otherUserId) {
+      document.getElementById("typing-indicator").textContent = data.is_typing ? "typing..." : "";
+    } else if (data.type === "presence" ) {
+      loadProfile();
+    } else if (data.type === "error") {
+      toast(data.detail, true);
+    }
+  };
+
+  ws.onclose = () => setTimeout(connectWS, 2000);
+}
+
+document.getElementById("send-btn").addEventListener("click", sendMessage);
+document.getElementById("message-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") sendMessage();
+});
+document.getElementById("message-input").addEventListener("input", () => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: "typing", receiver_user_id: otherUserId, is_typing: true }));
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      ws.send(JSON.stringify({ type: "typing", receiver_user_id: otherUserId, is_typing: false }));
+    }, 1200);
+  }
+});
+
+function sendMessage() {
+  const input = document.getElementById("message-input");
+  const text = input.value.trim();
+  if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({ type: "message", receiver_user_id: otherUserId, message: text }));
+  input.value = "";
+}
+
+async function blockUser() {
+  if (!confirm(`Block @${otherUserId}?`)) return;
+  try {
+    await API.post(`/api/users/${otherUserId}/block`);
+    toast("User blocked");
+    window.location.href = "/chats";
+  } catch (err) { toast(err.message, true); }
+}
+
+async function reportUser() {
+  const reason = prompt("Why are you reporting this user?");
+  if (!reason) return;
+  try {
+    await API.post("/api/reports", { reported_user_id: otherUserId, reason });
+    toast("Report submitted");
+  } catch (err) { toast(err.message, true); }
+}
+
+(async () => {
+  await loadProfile();
+  await loadHistory();
+  connectWS();
+})();
+</script>
+{% endblock %}

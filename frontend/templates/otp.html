@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-wrap fade-in">
+  <div class="brand"><i class="bi bi-shield-lock-fill"></i> {{ app_name }}</div>
+
+  <div id="step-mobile">
+    <div class="otp-icon-badge"><i class="bi bi-phone"></i></div>
+    <h4 class="mb-1 text-center">Enter your mobile number</h4>
+    <p class="subtitle text-center">We'll send a one-time code to verify it's you.<br>Your number is never shown to other users.</p>
+    <div class="mb-3">
+      <input type="tel" class="form-control" id="mobile" placeholder="+91XXXXXXXXXX" required>
+    </div>
+    <button class="btn btn-primary w-100 py-2" id="send-otp-btn">Send OTP</button>
+  </div>
+
+  <div id="step-otp" class="d-none">
+    <div class="otp-icon-badge"><i class="bi bi-envelope-check"></i></div>
+    <h4 class="mb-1 text-center">Enter the OTP</h4>
+    <p class="text-muted-2 small mb-3 text-center">Sent to <span id="mobile-display" class="fw-semibold"></span></p>
+    <div class="otp-inputs mb-3">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+      <input type="text" maxlength="1" class="otp-digit" inputmode="numeric">
+    </div>
+    <button class="btn btn-primary w-100 py-2" id="verify-otp-btn">Verify</button>
+    <button class="btn btn-link w-100" id="resend-btn">Resend OTP</button>
+  </div>
+
+  <p class="text-center mt-4 mb-0">Already have an account? <a href="/login">Login</a></p>
+</div>
+{% endblock %}
+{% block bottom_nav %}{% endblock %}
+{% block extra_scripts %}
+<script>
+let mobileNumber = "";
+
+document.getElementById("send-otp-btn").addEventListener("click", async () => {
+  mobileNumber = document.getElementById("mobile").value.trim();
+  if (!mobileNumber) return toast("Enter a mobile number", true);
+  const btn = document.getElementById("send-otp-btn");
+  btn.disabled = true;
+  try {
+    await API.post("/api/auth/send-otp", { mobile_number: mobileNumber });
+    document.getElementById("mobile-display").textContent = mobileNumber;
+    document.getElementById("step-mobile").classList.add("d-none");
+    document.getElementById("step-otp").classList.remove("d-none");
+    document.getElementById("step-otp").classList.add("slide-up");
+    document.querySelector(".otp-digit").focus();
+    toast("OTP sent!");
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("resend-btn").addEventListener("click", async () => {
+  try {
+    await API.post("/api/auth/send-otp", { mobile_number: mobileNumber });
+    toast("OTP resent!");
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+const digits = document.querySelectorAll(".otp-digit");
+digits.forEach((d, i) => {
+  d.addEventListener("input", () => {
+    if (d.value && i < digits.length - 1) digits[i + 1].focus();
+  });
+  d.addEventListener("keydown", (e) => {
+    if (e.key === "Backspace" && !d.value && i > 0) digits[i - 1].focus();
+  });
+});
+
+document.getElementById("verify-otp-btn").addEventListener("click", async () => {
+  const otp = Array.from(digits).map(d => d.value).join("");
+  if (otp.length !== 6) return toast("Enter the full 6-digit OTP", true);
+  try {
+    await API.post("/api/auth/verify-otp", { mobile_number: mobileNumber, otp });
+    sessionStorage.setItem("pending_mobile", mobileNumber);
+    sessionStorage.setItem("pending_otp", otp);
+    window.location.href = "/create-profile";
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+</script>
+{% endblock %}

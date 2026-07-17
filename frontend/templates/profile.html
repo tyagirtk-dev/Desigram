@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-bar">
+  <a href="/home" class="icon-btn"><i class="bi bi-arrow-left"></i></a>
+  <h5 class="mb-0">Profile</h5>
+</div>
+
+<div class="profile-header fade-in">
+  <div class="avatar-edit-wrap">
+    <div class="avatar avatar-lg mx-auto" id="profile-avatar">?</div>
+    <label class="avatar-edit-btn" for="photo-input"><i class="bi bi-camera-fill"></i></label>
+    <input type="file" id="photo-input" accept="image/png,image/jpeg,image/webp" class="d-none">
+  </div>
+  <div id="photo-actions" class="mt-2 d-none">
+    <button class="btn btn-sm btn-link text-danger" id="remove-photo-btn">Remove photo</button>
+  </div>
+</div>
+
+<div class="profile-field" id="name-field">
+  <i class="bi bi-person"></i>
+  <div class="flex-grow-1">
+    <div class="label">Name</div>
+    <div class="value" id="profile-name-view">Loading...</div>
+    <input type="text" class="editable-input d-none" id="profile-name-input" maxlength="120">
+  </div>
+  <button class="btn btn-sm btn-link" id="edit-name-btn"><i class="bi bi-pencil"></i></button>
+</div>
+
+<div class="profile-field">
+  <i class="bi bi-person-badge"></i>
+  <div class="flex-grow-1">
+    <div class="label">User ID</div>
+    <div class="value" id="profile-userid"></div>
+  </div>
+</div>
+
+<div class="profile-field">
+  <i class="bi bi-telephone"></i>
+  <div class="flex-grow-1">
+    <div class="label">Mobile Number</div>
+    <div class="value" id="profile-mobile"></div>
+  </div>
+</div>
+
+<div class="profile-field" id="bio-field">
+  <i class="bi bi-info-circle"></i>
+  <div class="flex-grow-1">
+    <div class="label">About</div>
+    <div class="value" id="profile-bio-view">Add a short bio</div>
+    <textarea class="editable-input d-none" id="profile-bio-input" rows="2" maxlength="255"></textarea>
+  </div>
+  <button class="btn btn-sm btn-link" id="edit-bio-btn"><i class="bi bi-pencil"></i></button>
+</div>
+
+<div class="p-3">
+  <a href="/settings" class="btn btn-outline-secondary w-100"><i class="bi bi-gear me-1"></i> Settings</a>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+let me;
+
+function renderAvatar() {
+  const el = document.getElementById("profile-avatar");
+  el.innerHTML = me.profile_photo_url ? `<img src="${me.profile_photo_url}" alt="${me.name}">` : initials(me.name);
+  document.getElementById("photo-actions").classList.toggle("d-none", !me.profile_photo_url);
+}
+
+(async () => {
+  try {
+    me = await API.get("/api/users/me");
+    renderAvatar();
+    document.getElementById("profile-name-view").textContent = me.name;
+    document.getElementById("profile-userid").textContent = "@" + me.user_id;
+    document.getElementById("profile-mobile").textContent = me.mobile_number_masked;
+    document.getElementById("profile-bio-view").textContent = me.bio && me.bio.trim() ? me.bio : "Add a short bio";
+  } catch (err) { toast(err.message, true); }
+})();
+
+// ---- Photo upload / remove ----
+document.getElementById("photo-input").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) return toast("Image must be smaller than 5MB", true);
+  try {
+    me = await API.upload("/api/users/me/photo", file);
+    renderAvatar();
+    toast("Profile photo updated");
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    e.target.value = "";
+  }
+});
+
+document.getElementById("remove-photo-btn").addEventListener("click", async () => {
+  try {
+    me = await API.del("/api/users/me/photo");
+    renderAvatar();
+    toast("Profile photo removed");
+  } catch (err) { toast(err.message, true); }
+});
+
+// ---- Inline edit: name ----
+const nameView = document.getElementById("profile-name-view");
+const nameInput = document.getElementById("profile-name-input");
+document.getElementById("edit-name-btn").addEventListener("click", () => {
+  if (nameInput.classList.contains("d-none")) {
+    nameInput.value = me.name;
+    nameView.classList.add("d-none");
+    nameInput.classList.remove("d-none");
+    nameInput.focus();
+  } else {
+    saveName();
+  }
+});
+nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveName(); });
+async function saveName() {
+  const value = nameInput.value.trim();
+  if (!value) return toast("Name cannot be empty", true);
+  try {
+    me = await API.put("/api/users/me", { name: value });
+    nameView.textContent = me.name;
+    nameView.classList.remove("d-none");
+    nameInput.classList.add("d-none");
+    toast("Name updated");
+  } catch (err) { toast(err.message, true); }
+}
+
+// ---- Inline edit: bio ----
+const bioView = document.getElementById("profile-bio-view");
+const bioInput = document.getElementById("profile-bio-input");
+document.getElementById("edit-bio-btn").addEventListener("click", () => {
+  if (bioInput.classList.contains("d-none")) {
+    bioInput.value = me.bio || "";
+    bioView.classList.add("d-none");
+    bioInput.classList.remove("d-none");
+    bioInput.focus();
+  } else {
+    saveBio();
+  }
+});
+async function saveBio() {
+  try {
+    me = await API.put("/api/users/me", { bio: bioInput.value });
+    bioView.textContent = me.bio && me.bio.trim() ? me.bio : "Add a short bio";
+    bioView.classList.remove("d-none");
+    bioInput.classList.add("d-none");
+    toast("About updated");
+  } catch (err) { toast(err.message, true); }
+}
+</script>
+{% endblock %}

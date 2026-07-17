@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="top-bar">
+  <h5 class="mb-0 flex-grow-1">Chats</h5>
+  <a href="/search" class="icon-btn"><i class="bi bi-chat-square-text"></i></a>
+</div>
+<div id="chat-list" class="stagger"><div class="text-muted-2 small text-center mt-4">Loading...</div></div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+requireAuth();
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { day: "2-digit", month: "short" });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function loadChats() {
+  try {
+    const chats = await API.get("/api/messages/list");
+    const el = document.getElementById("chat-list");
+
+    if (!chats.length) {
+      el.innerHTML = '<div class="empty-state"><i class="bi bi-chat-heart"></i>No chats yet.<br>Find someone in Search to say hello!</div>';
+      return;
+    }
+
+    el.innerHTML = chats.map(c => `
+      <a href="/chat/${c.user_id}" class="text-decoration-none" style="color:inherit">
+        <div class="user-row">
+          <div class="avatar-wrap">
+            ${avatarHTML(c)}
+            ${c.is_online ? '<span class="avatar-online-dot"></span>' : ''}
+          </div>
+          <div class="meta">
+            <div class="name">${c.name}</div>
+            <div class="sub">${c.last_message ? escapeHtml(c.last_message).slice(0,42) : 'Say hello!'}</div>
+          </div>
+          <div class="time">${timeAgo(c.last_message_at)}</div>
+        </div>
+      </a>
+    `).join("");
+
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+loadChats();
+setInterval(loadChats, 3000);
+</script>
+{% endblock %}
